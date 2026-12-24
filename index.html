@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>🦊</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b0b;color:#efe8dc}
+body{display:grid;place-items:center;font:17px/1.4 Georgia,"Times New Roman",serif;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom)}
+form{width:min(320px,100%);display:grid;gap:12px;text-align:center}
+.mark{font-size:44px;line-height:1;margin-bottom:6px}
+label{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#a59d90}
+input,button{font:inherit;border-radius:999px;padding:13px 18px;border:1px solid #4a4640}
+input{background:#151515;color:inherit;text-align:center;outline:none}
+input:focus{border-color:#efe8dc}
+button{background:#efe8dc;color:#0b0b0b;border-color:#efe8dc;cursor:pointer}
+button:disabled{opacity:.55}
+#note{min-height:1.4em;margin:2px 0 0;font-size:15px;color:#d99ab4}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+</style>
+</head>
+<body>
+<form id="unlock" autocomplete="off">
+<div class="mark" aria-hidden="true">🦊</div>
+<label for="word">Password</label>
+<input id="word" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<button id="go" type="submit">Open</button>
+<p id="note" role="status"></p>
+</form>
+<script type="module">
+const SALT="61f8fd76e847b891cbb2f5c7e6fe4cef",IV="823766f86dcc828b019a46e0",ITERATIONS=600000
+const hex=h=>Uint8Array.from(h.match(/../g),b=>parseInt(b,16))
+const form=document.getElementById('unlock'),word=document.getElementById('word'),go=document.getElementById('go'),note=document.getElementById('note')
+let payload
+const load=()=>payload??=fetch('p.bin',{cache:'no-store'}).then(r=>{if(!r.ok)throw new TypeError('missing');return r.arrayBuffer()}).catch(e=>{payload=undefined;throw e})
+load().catch(()=>{})
+const fail=text=>{note.textContent=text;form.classList.remove('shake');void form.offsetWidth;form.classList.add('shake');go.disabled=false;go.textContent='Open';word.select()}
+form.addEventListener('submit',async event=>{
+  event.preventDefault()
+  go.disabled=true
+  go.textContent='Opening…'
+  note.textContent=''
+  let data
+  try{data=await load()}catch{return fail('Could not load. Check your connection and try again.')}
+  try{
+    const secret=new TextEncoder().encode(word.value.normalize('NFC').trim())
+    const base=await crypto.subtle.importKey('raw',secret,'PBKDF2',false,['deriveKey'])
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:hex(SALT),iterations:ITERATIONS,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])
+    const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:hex(IV)},key,data))
+    word.value=''
+    document.open()
+    document.write(html)
+    document.close()
+  }catch{fail('Not quite.')}
+})
+</script>
+</body>
+</html>
